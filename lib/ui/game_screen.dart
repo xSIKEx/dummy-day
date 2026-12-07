@@ -9,12 +9,6 @@ import '../game/painter.dart';
 import 'panels.dart';
 import 'widgets.dart';
 
-/// Switches the look and remembers it.
-void setSkin(DummyGame g, Skin s) {
-  skinNotifier.value = s;
-  g.store.setJson('dd.skin', s.id);
-}
-
 class GameScreen extends StatefulWidget {
   final DummyGame game;
   const GameScreen(this.game, {super.key});
@@ -162,7 +156,6 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
                   padding: const EdgeInsets.only(bottom: 14),
                   child: SizedBox(width: double.infinity, child: GButton('Personalise ${g.dummyName}', sub: 'give your dummy a name and a face', center: true, coin: true, onTap: () { Navigator.pop(ctx); showPersonalise(context, g, g.dummy.char.id); })),
                 ),
-                row('Style', [for (final s in skins) (s.name, skin.id == s.id, () => setSkin(g, s))]),
                 row('Sound', [('On', !g.muted, () { if (g.muted) g.toggleMute(); }), ('Off', g.muted, () { if (!g.muted) g.toggleMute(); })]),
                 row('Voice', [('On', g.voice.on, () { if (!g.voice.on) g.toggleVoice(); }), ('Off', !g.voice.on, () { if (g.voice.on) g.toggleVoice(); })]),
               ]),

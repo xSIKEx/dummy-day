@@ -23,8 +23,6 @@ Future<void> main() async {
   // Ads must never block start-up: initialise in the background.
   MobileAds.instance.initialize().ignore();
   final game = DummyGame(store: store, ads: AdFacade(AdMobAdapter(fallback: StubAdAdapter(nav))), sfx: sfx, voice: voice);
-  final saved = store.getJson('dd.skin');
-  skinNotifier.value = skins.firstWhere((s) => s.id == saved, orElse: () => boldSkin);
   runApp(DummyDayApp(game, nav));
 }
 
