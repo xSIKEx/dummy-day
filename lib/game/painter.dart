@@ -222,6 +222,51 @@ void drawGun(Canvas c, String gun, {double pump = 0, double phase = 0}) {
       for (final y in [-3.5, 1.5]) c.drawCircle(Offset(37.6, y), 1.2, _fill(const Color(0xFF9AA0AA)));
   }
 }
+/// Where the hands hold each gun, in the gun's own coordinates: trigger hand, then support hand (or null).
+(Offset, Offset?) _grips(String gun, double pump) => switch (gun) {
+      'pistol' => (const Offset(1, 11), null),
+      'smg' => (const Offset(1, 10), const Offset(30, 3)),
+      'shotgun' => (const Offset(-11, 1), Offset(52 - pump * 14, 3)),
+      'ak' => (const Offset(-5, 11), const Offset(42, 4)),
+      'sniper' => (const Offset(-17, 3), const Offset(30, 4)),
+      'minigun' => (const Offset(-26, 1), const Offset(0, 11)),
+      'taser' => (const Offset(2, 11), null),
+      _ => (Offset.zero, null),
+    };
+
+/// The shooter's gloved hands and sleeves, so guns are held rather than floating.
+void drawGunHands(Canvas c, String gun, {double pump = 0}) {
+  final (grip, sup) = _grips(gun, pump);
+  const sleeve = Color(0xFF2F3644), glove = Color(0xFF23262D), skinC = Color(0xFFD9A27A);
+  void arm(Offset hand, Offset elbowDir) {
+    final from = hand + elbowDir;
+    // The sleeve fades out towards the shoulder, so the arm reads as reaching in from off-screen.
+    ui.Gradient fade(Color col) => ui.Gradient.linear(hand, from, [col, col, col.withValues(alpha: 0)], const [0, 0.55, 1]);
+    final edge = Paint()..shader = fade(const Color(0xFF14161B))..strokeWidth = 14..strokeCap = StrokeCap.butt..style = PaintingStyle.stroke;
+    final fill = Paint()..shader = fade(sleeve)..strokeWidth = 11..strokeCap = StrokeCap.butt..style = PaintingStyle.stroke;
+    c.drawLine(from, hand, edge);
+    c.drawLine(from, hand, fill);
+    // Wrist and cuff.
+    final u = elbowDir / elbowDir.distance;
+    c.drawLine(hand + u * 5, hand + u * 10, Paint()..color = skinC..strokeWidth = 7.5..strokeCap = StrokeCap.butt);
+    c.drawLine(hand + u * 10, hand + u * 15, Paint()..color = shade(sleeve, -0.3)..strokeWidth = 12..strokeCap = StrokeCap.butt);
+  }
+  void fist(Offset h, {bool small = false}) {
+    final r = RRect.fromRectAndRadius(Rect.fromCenter(center: h, width: small ? 11 : 12, height: small ? 9 : 13), const Radius.circular(4.5));
+    c.drawRRect(r, Paint()..color = glove);
+    c.drawRRect(r, Paint()..color = const Color(0xFF0E0F12)..style = PaintingStyle.stroke..strokeWidth = 1.1);
+    // Knuckle lines and a highlight.
+    for (var i = 1; i < 4; i++) {
+      final y = r.top + r.height * i / 4;
+      c.drawLine(Offset(r.left + 2, y), Offset(r.right - 3, y), Paint()..color = const Color(0x55FFFFFF)..strokeWidth = 0.6);
+    }
+    c.drawCircle(Offset(r.left + 3, r.top + 2.5), 1.4, Paint()..color = const Color(0x40FFFFFF));
+  }
+  if (sup != null) { arm(sup, const Offset(-30, 70)); fist(sup, small: true); }
+  arm(grip, const Offset(-62, 52));
+  fist(grip);
+}
+
 void drawMelee(Canvas c, String kind) {
   if (kind == 'pan') {
     // Cast-iron frying pan with a riveted handle.
@@ -677,8 +722,8 @@ class GamePainter extends CustomPainter {
     final a = w.anchor, ang = w.aimAngle, k = w.kick * w.m.kick, flip = ang.abs() > pi / 2;
     final mx = a.dx + cos(ang) * w.m.len, my = a.dy + sin(ang) * w.m.len;
     if (w.cfg.gun == 'sniper') {
-      c.drawLine(Offset(mx, my), g.aim, _line(_a(pCoral, 0.55), 1.2));
-      c.drawCircle(g.aim, 3, _fill(pCoral));
+      c.drawLine(Offset(mx, my), w.target, _line(_a(pCoral, 0.55), 1.2));
+      c.drawCircle(w.target, 3, _fill(pCoral));
     }
     if (w.cfg.type == 'taser' && g.cur is StunS && (g.cur as StunS).part != null) {
       final t = px((g.cur as StunS).part!);
@@ -689,6 +734,7 @@ class GamePainter extends CustomPainter {
     c.rotate(ang + (flip ? 1 : -1) * w.kick * 0.05 * w.m.kick / 4);
     if (flip) c.scale(1, -1);
     drawGun(c, w.cfg.gun ?? '', pump: w.pump, phase: w.phase);
+    drawGunHands(c, w.cfg.gun ?? '', pump: w.pump);
     if (w.flash > 0 && w.cfg.type != 'taser') {
       final x = w.m.len - 6, big = (w.cfg.gun == 'shotgun' || w.cfg.gun == 'sniper') ? 1.5 : 1.0;
       _star(c, Offset(x + 10, 0), 13 * big, pSun);

@@ -6,6 +6,7 @@ import '../core/economy.dart';
 import '../core/skin.dart';
 import '../game/game.dart';
 import '../game/painter.dart';
+import '../game/weapons.dart';
 import 'panels.dart';
 import 'widgets.dart';
 
@@ -305,8 +306,10 @@ class Coach extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         final step = g.tut;
         final (title, body) = switch (step) {
-          0 => ('Tap the dummy!', 'Hit it as hard and as often as you like.'),
-          1 => ('Things break too', g.tutTargetName.contains('TNT') || g.tutTargetName.contains('barrel') ? 'Smash ${g.tutTargetName}. Explosives set each other off!' : 'Smash ${g.tutTargetName}. Almost everything in here breaks.'),
+          0 => g.weapon is GrabStrategy
+              ? ('Grab and throw it!', 'Drag any body part, then let go. Slam it into walls, the floor, anything.')
+              : ('Hit the dummy!', 'Tap it as hard and as often as you like.'),
+          1 => ('Things break too', '${g.weapon is GrabStrategy ? 'Throw the dummy into' : 'Smash'} ${g.tutTargetName}. ${g.tutTargetName.contains('TNT') || g.tutTargetName.contains('barrel') ? 'Explosives set each other off!' : 'Almost everything in here breaks.'}'),
           2 => ('RAGE is full!', 'Tap RAGE for 6 seconds of double damage and chaos.'),
           _ => ('Make it personal', 'Name your dummy after whoever is stressing you out, and give it their face.'),
         };

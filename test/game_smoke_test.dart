@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:dummy_day/core/ads.dart';
 import 'package:dummy_day/core/config.dart';
 import 'package:dummy_day/core/repos.dart';
@@ -55,8 +56,9 @@ void main() {
       for (var k = 0; k < 4; k++) {
         final target = px(g.dummy.parts['torso']!);
         g.pointerDown(target);
-        for (var i = 0; i < 40; i++) {
-          g.pointerMove(target + Offset(i * 2.0, -i * 1.5));
+        // Spin-up weapons (minigun) need a longer hold before they fire.
+        for (var i = 0; i < (w.spin > 0 ? 80 : 40); i++) {
+          g.pointerMove(target + Offset(min(i, 40) * 2.0, -min(i, 40) * 1.5));
           g.tick(1 / 60);
         }
         g.pointerUp();

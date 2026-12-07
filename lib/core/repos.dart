@@ -48,10 +48,11 @@ class Inventory {
     if (!owned['c']!.contains('boss')) owned['c']!.add('boss');
     if (!owned['a']!.contains('chamber')) owned['a']!.add('chamber');
     lv = d is Map && d['lv'] is Map ? (d['lv'] as Map).map((k, v) => MapEntry('$k', (v as num).toInt())) : {};
-    sw = d is Map && d['sw'] is String ? d['sw'] as String : 'slap';
+    // Every session starts with bare hands (Grab); equip something else from the shop.
+    sw = 'grab';
     sc = d is Map && d['sc'] is String ? d['sc'] as String : 'boss';
     sa = d is Map && d['sa'] is String ? d['sa'] as String : 'chamber';
-    if (!weapons.any((w) => w.id == sw)) sw = 'slap';
+    if (!weapons.any((w) => w.id == sw)) sw = 'grab';
     if (!characters.any((c) => c.id == sc)) sc = 'boss';
     if (!arenas.any((a) => a.id == sa)) sa = 'chamber';
   }

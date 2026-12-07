@@ -97,15 +97,53 @@ class GunStrategy extends AttackStrategy {
   double flash = 0, kick = 0, pump = 0, pumpWait = 0, pumpA = -1, phase = 0, spin = 0, spinSfx = 0;
   GunStrategy(super.g, super.cfg);
 
-  Offset get anchor => Offset(m.ax, floorY - m.ay);
-  double get aimAngle => atan2(g.aim.dy - anchor.dy, g.aim.dx - anchor.dx);
+  /// The gun goes wherever you touch and points at what you touched (a body part or a prop),
+  /// or at the nearest part of the dummy when you touch empty space. It keeps a little distance so it never sits on top of its target.
+  Offset pos = const Offset(vw / 2 - 170, floorY - 120), target = const Offset(vw / 2, floorY - 120);
+  Offset get anchor => pos;
+  double get aimAngle => atan2(target.dy - pos.dy, target.dx - pos.dx);
+
+  void _place(Offset p, {double ease = 1}) {
+    // What did the finger land on? The closest body part or unbroken prop within reach wins.
+    Offset? hit; var best = 70.0;
+    for (final b in g.dummy.parts.values) {
+      final q = px(b), d = (q - p).distance;
+      if (d < best) { best = d; hit = q; }
+    }
+    for (final b in g.sceneryBodies) {
+      final tag = b.userData;
+      if (tag is PropTag && tag.broken) continue;
+      final q = px(b), d = (q - p).distance;
+      if (d < best) { best = d; hit = q; }
+    }
+    // Empty space: aim at the nearest body part.
+    if (hit == null) {
+      var near = double.infinity;
+      for (final b in g.dummy.parts.values) {
+        final q = px(b), d = (q - p).distance;
+        if (d < near) { near = d; hit = q; }
+      }
+    }
+    final t = hit ?? target;
+    var want = p;
+    final gap = m.len + 46, v = want - t;
+    if (v.distance < gap) {
+      // Back off along the line from the target to the finger (or up and to the left if the finger is dead centre).
+      final dir = v.distance > 1 ? v / v.distance : const Offset(-0.94, -0.34);
+      want = t + dir * gap;
+    }
+    want = Offset(want.dx.clamp(16.0, vw - 16), want.dy.clamp(g.viewTop + 24, floorY - 14));
+    pos = Offset.lerp(pos, want, ease)!;
+    target = Offset.lerp(target, t, ease)!;
+  }
 
   @override
   bool fire(Offset p) => (cfg.spin > 0 && spin < 1) ? false : super.fire(p);
 
   @override
   void use(Offset p) {
-    final a = anchor, base = atan2(p.dy - a.dy, p.dx - a.dx), n = max(1, cfg.pellets);
+    _place(p);
+    final a = anchor, base = aimAngle, n = max(1, cfg.pellets);
     final mx = a.dx + cos(base) * m.len, my = a.dy + sin(base) * m.len;
     for (var i = 0; i < n; i++) {
       final b = g.bullets.acquire();
@@ -131,6 +169,7 @@ class GunStrategy extends AttackStrategy {
 
   @override
   void update(double dt) {
+    if (g.down) _place(g.aim, ease: min(1.0, dt * 18));
     flash -= dt;
     kick = max(0, kick - dt * 12);
     if (pumpWait > 0) {
