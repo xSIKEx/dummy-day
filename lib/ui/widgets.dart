@@ -98,7 +98,10 @@ class ItemCard extends StatelessWidget {
   final Widget? extra, leading;
   const ItemCard({super.key, required this.title, required this.sub, this.buttons = const [], this.done = false, this.extra, this.leading});
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        // Wide (landscape) cards put their buttons on the right; narrow ones stack them under the text.
+        final wide = box.maxWidth > 560;
+        return Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(12),
         decoration: cardDeco(border: done ? skin.coin : null),
@@ -117,14 +120,19 @@ class ItemCard extends StatelessWidget {
               const SizedBox(height: 2),
               Text(sub, style: TextStyle(color: skin.muted, fontWeight: FontWeight.w600, fontSize: 12.5)),
               if (extra != null) extra!,
-              if (buttons.isNotEmpty) ...[
+              if (buttons.isNotEmpty && !wide) ...[
                 const SizedBox(height: 10),
                 Wrap(spacing: 8, runSpacing: 8, children: buttons),
               ],
             ]),
           ),
+          if (buttons.isNotEmpty && wide) ...[
+            const SizedBox(width: 12),
+            Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.end, children: buttons),
+          ],
         ]),
       );
+      });
 }
 
 /// Round icon button for the bottom bar, with an optional count badge.

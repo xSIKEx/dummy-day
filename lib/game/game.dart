@@ -154,6 +154,9 @@ class DummyGame extends ChangeNotifier {
   double viewTop = 0;
   /// Camera: how much of the stage's width is shown (less than vw zooms in on phones) and its left edge.
   double camW = vw, camX = 0;
+  /// Visible stage height and the view's resting top (set by the screen). On a short, wide screen the view rests on
+  /// the floor and rises to follow a dummy thrown high.
+  double viewH = vh, baseTop = 0;
   /// Where flying coins land: the wallet icon in the HUD, in game coordinates. Set by the painter.
   Offset walletAt = const Offset(28, 22);
   String bubbleText = '';
@@ -848,6 +851,14 @@ class DummyGame extends ChangeNotifier {
     }
     if (n == 4) acc = 0;
     _step(dt);
+    // Vertical camera: rest at baseTop; when the head goes above the view, rise with it (up to the ceiling).
+    if (viewH < vh) {
+      final hy = px(dummy.parts['head']!).dy;
+      final want = min(baseTop, hy - 70).clamp(-230.0, baseTop);
+      viewTop += (want - viewTop) * min(1.0, real * (want < viewTop ? 5.0 : 2.5));
+    } else {
+      viewTop = baseTop;
+    }
     // Camera eases toward the dummy, staying inside the stage.
     if (camW < vw) {
       final want = (dummyX - camW / 2).clamp(0.0, vw - camW);

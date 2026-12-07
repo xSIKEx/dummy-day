@@ -60,9 +60,7 @@ void _pill(Canvas c, Rect r, Color fill, {double radius = 999, double shadow = 0
 }
 
 // ------------------------------------------------------------------ weapon art, shared by the arena and the weapon icons
-const _wood = Color(0xFFD9A06B);
 // Gun metal is lifted on dark skins so weapons stay visible against dark backgrounds.
-Color get _metal => skin.dark ? const Color(0xFF9C98AA) : const Color(0xFF6B6676);
 Color get _dark => skin.dark ? const Color(0xFF6F6A7E) : const Color(0xFF4A4552);
 
 void _box(Canvas c, double x, double y, double w, double h, Color col, [double r = 2]) {
@@ -71,42 +69,180 @@ void _box(Canvas c, double x, double y, double w, double h, Color col, [double r
   c.drawRRect(rr, _edge(col, 1.1));
 }
 
+// ------------------------------------------------------------ realistic gun art
+// Real gun colours: black polymer, blued and parkerised steel, walnut. Lifted on dark skins so guns stay readable.
+Color _gm(int v) => skin.dark ? shade(Color(v), 0.28) : Color(v);
+Color get _poly => _gm(0xFF2A2B30);
+Color get _blued => _gm(0xFF353A44);
+Color get _steel => _gm(0xFF5C626D);
+const _walnut = Color(0xFF8A5530), _walnutDk = Color(0xFF5E3519), _bakelite = Color(0xFF7A2E1A);
+
+/// Shaded fill: light along the top edge, darker underneath, like a lit metal or wood surface.
+Paint _shaded(Rect r, Color c) => Paint()..shader = ui.Gradient.linear(r.topCenter, r.bottomCenter, [shade(c, 0.32), c, shade(c, -0.38)], const [0, 0.42, 1]);
+/// A shaded part with a crisp edge and a thin highlight along its top.
+void _part(Canvas c, Path p, Color col, {double edge = 0.9, bool shine = true}) {
+  final b = p.getBounds();
+  c.drawPath(p, _shaded(b, col));
+  if (shine && b.height > 3) {
+    c.save(); c.clipPath(p);
+    c.drawLine(Offset(b.left + 1, b.top + 0.8), Offset(b.right - 1, b.top + 0.8), _line(_a(Colors.white, 0.35), 0.9));
+    c.restore();
+  }
+  c.drawPath(p, skin.outline != null ? _line(skin.outline!, edge * 1.9) : _line(shade(col, -0.55), edge));
+}
+Path _rp(double x, double y, double w, double h, [double r = 1.2]) => Path()..addRRect(_rr(x, y, w, h, r));
+Path _poly4(List<double> v) { final p = Path()..moveTo(v[0], v[1]); for (var i = 2; i < v.length; i += 2) p.lineTo(v[i], v[i + 1]); return p..close(); }
+void _grain(Canvas c, Path within, double x0, double x1, double y0, double y1) {
+  c.save(); c.clipPath(within);
+  final g = _line(_a(_walnutDk, 0.55), 0.6);
+  for (var k = 0; k < 4; k++) {
+    final y = y0 + (y1 - y0) * (k + 0.5) / 4;
+    c.drawPath(Path()..moveTo(x0, y)..cubicTo(x0 + (x1 - x0) * 0.3, y - 1.5, x0 + (x1 - x0) * 0.6, y + 1.5, x1, y - 0.5), g);
+  }
+  c.restore();
+}
+void _guard(Canvas c, double x0, double x1, double y, double depth) {
+  final p = Path()..moveTo(x0, y)..lineTo(x0, y + depth * 0.6)..quadraticBezierTo(x0 + 1, y + depth, x0 + (x1 - x0) * 0.5, y + depth)..lineTo(x1, y + depth * 0.7)..lineTo(x1, y);
+  c.drawPath(p, _line(skin.outline ?? _poly, 1.6));
+  c.drawPath(Path()..moveTo(x0 + (x1 - x0) * 0.45, y)..quadraticBezierTo(x0 + (x1 - x0) * 0.3, y + depth * 0.45, x0 + (x1 - x0) * 0.42, y + depth * 0.75), _line(_steel, 1.3));
+}
+void _serrations(Canvas c, double x, double y, double h, int n, [double gap = 1.6]) {
+  for (var i = 0; i < n; i++) c.drawLine(Offset(x + i * gap, y), Offset(x + i * gap, y + h), _line(_a(Colors.black, 0.55), 0.6));
+}
+
 /// Guns drawn along +x from the grip. `pump` slides the shotgun fore-end, `phase` turns the minigun barrels.
 void drawGun(Canvas c, String gun, {double pump = 0, double phase = 0}) {
   switch (gun) {
     case 'pistol':
-      _box(c, -4, -6, 40, 11, _metal); _box(c, -4, 3, 12, 18, _dark, 3);
+      // Polymer-framed semi-auto: slide with rear serrations, ejection port, sights, angled grip.
+      _part(c, _poly4([-3, 3.5, 10, 3.5, 8.5, 20, -5.5, 21, -4.5, 10]), _poly);
+      for (var y = 7.0; y < 19; y += 2.4) for (var x = -3.0 + (y - 7) * -0.1; x < 7; x += 2.4) c.drawCircle(Offset(x, y), 0.45, _fill(_a(Colors.white, 0.12)));
+      c.drawRRect(_rr(-6, 19.5, 15, 2.2, 1), _fill(shade(_poly, -0.3)));
+      _part(c, _rp(-1, -1, 37, 5, 1), shade(_poly, 0.08), shine: false);
+      _guard(c, 7, 17, 4, 7);
+      c.drawRect(const Rect.fromLTWH(37, -5, 3, 2.6), _fill(_steel));
+      _part(c, _rp(-3, -7.5, 41, 7, 1.6), _blued);
+      _serrations(c, -1, -6.5, 5, 5);
+      c.drawRRect(_rr(15, -6.6, 8, 3, 0.6), _fill(shade(_blued, -0.45)));
+      c.drawRect(const Rect.fromLTWH(34.5, -9, 2, 1.8), _fill(_poly));
+      c.drawRect(const Rect.fromLTWH(-2, -9, 3.5, 1.8), _fill(_poly));
     case 'smg':
-      _box(c, -10, -7, 56, 12, _metal); _box(c, 10, 4, 8, 20, _dark, 3); _box(c, -24, -4, 16, 7, _dark); _box(c, 46, -4, 8, 4, _dark);
+      // Compact sub-machine gun: round receiver, ribbed handguard, curved magazine, collapsing stock.
+      c.drawLine(const Offset(-8, -3.5), const Offset(-23, -3.5), _line(_steel, 2));
+      c.drawLine(const Offset(-8, 1.5), const Offset(-23, 1.5), _line(_steel, 2));
+      _part(c, _rp(-26, -6, 4, 11, 1.2), _poly);
+      final mag = Path()..moveTo(11, 3)..lineTo(18, 3)..quadraticBezierTo(21, 14, 24, 24)..lineTo(17, 25)..quadraticBezierTo(14, 14, 11, 3)..close();
+      _part(c, mag, _blued);
+      _part(c, _poly4([-2, 3, 7, 3, 5, 18, -4.5, 18.5]), _poly);
+      _guard(c, 6, 11, 3.5, 6);
+      _part(c, _rp(-9, -6, 46, 9, 4), _steel);
+      _part(c, _rp(22, -5.5, 18, 9.5, 2), _poly);
+      _serrations(c, 24, -4.5, 7.5, 9, 1.8);
+      _part(c, _rp(40, -3.2, 11, 3.2, 1), _blued, shine: false);
+      _part(c, _rp(50, -4.4, 5, 5.6, 1), _poly, shine: false);
+      _part(c, _rp(-5, -9.5, 5, 3.5, 1), _poly, shine: false);
+      _part(c, _rp(33, -9.5, 4, 3.5, 0.8), _poly, shine: false);
     case 'shotgun':
-      _box(c, -52, -6, 50, 12, _wood, 4); _box(c, -2, -6, 40, 11, _metal); _box(c, 0, -4, 104, 5, _dark); _box(c, 38 - pump * 14, 0, 26, 8, _wood, 4);
+      // Pump-action: walnut stock and fore-end, blued receiver, barrel over a magazine tube, bead sight.
+      final stock = _poly4([-52, -4.5, -6, -6.5, -2, 4.5, -18, 5, -52, 8.5]);
+      _part(c, stock, _walnut); _grain(c, stock, -52, -4, -5, 7);
+      c.drawRRect(_rr(-54, -5, 3, 14, 1), _fill(const Color(0xFF1E1E22)));
+      _part(c, _rp(36, -2, 60, 4.2, 1.5), shade(_blued, -0.1), shine: false);
+      _part(c, _rp(34, -6.2, 70, 4.2, 1.6), _blued);
+      c.drawCircle(const Offset(102, -7.6), 1.1, _fill(const Color(0xFFE8D9A8)));
+      _guard(c, 6, 16, 4, 7);
+      _part(c, _rp(-4, -7, 40, 11, 2), _blued);
+      c.drawRRect(_rr(10, -5.5, 12, 3, 0.8), _fill(shade(_blued, -0.5)));
+      final fx = 40 - pump * 14;
+      final fore = _rp(fx, -2.8, 28, 8, 3);
+      _part(c, fore, _walnut);
+      for (var i = 0; i < 7; i++) c.drawLine(Offset(fx + 4 + i * 3.4, -1.5), Offset(fx + 4 + i * 3.4, 4), _line(_a(_walnutDk, 0.8), 0.8));
     case 'ak':
-      _box(c, -58, -5, 36, 16, _wood, 4); _box(c, -24, -7, 52, 13, _metal); _box(c, 28, -5, 26, 11, _wood, 3); _box(c, 54, -3, 46, 4, _dark); _box(c, -4, -11, 40, 3, _dark);
-      final mag = Path()..moveTo(2, 6)..lineTo(16, 6)..quadraticBezierTo(24, 20, 16, 32)..lineTo(4, 28)..close();
-      c.drawPath(mag, _fill(_dark)); c.drawPath(mag, _edge(_dark));
+      // Assault rifle: walnut furniture, stamped receiver with rivets, gas tube, banana magazine, muzzle brake.
+      final stock = _poly4([-58, -4, -24, -5.5, -24, 6, -40, 8, -58, 13]);
+      _part(c, stock, _walnut); _grain(c, stock, -58, -24, -4, 11);
+      c.drawRRect(_rr(-60, -4.5, 3, 18, 1), _fill(_steel));
+      final mag = Path()..moveTo(3, 5)..lineTo(16, 5)..quadraticBezierTo(21, 18, 27, 30)..lineTo(14, 33)..quadraticBezierTo(9, 19, 3, 5)..close();
+      _part(c, mag, _bakelite);
+      for (var k = 0; k < 4; k++) { final y = 10.0 + k * 5.5; c.drawLine(Offset(6 + k * 2.2, y), Offset(17 + k * 2.6, y), _line(_a(Colors.black, 0.35), 0.7)); }
+      final grip = _poly4([-9, 5, 0, 5, -2, 20, -11, 19]);
+      _part(c, grip, _walnutDk);
+      _guard(c, -2, 4, 5, 6);
+      _part(c, _rp(-24, -7, 53, 12.5, 1.5), _steel);
+      for (final x in [-20.0, -14.0, 20.0, 25.0]) c.drawCircle(Offset(x, 2.5), 0.9, _fill(shade(_steel, -0.35)));
+      c.drawLine(const Offset(-20, -2), const Offset(-8, -2), _line(shade(_steel, -0.45), 1.4));
+      _part(c, _rp(29, -9.5, 30, 3.4, 1.5), _steel);
+      final upper = _rp(29, -6.5, 22, 5, 1.5);
+      _part(c, upper, _walnutDk);
+      final lower = _rp(29, -1.5, 26, 8, 2.5);
+      _part(c, lower, _walnut); _grain(c, lower, 29, 55, -1, 6);
+      _part(c, _rp(55, -3.2, 40, 3.2, 1), _blued, shine: false);
+      _part(c, _poly4([84, -3, 88, -3, 87.5, -11, 85.5, -11]), _blued, shine: false);
+      _part(c, _rp(93, -4.4, 8, 5.6, 1), _blued, shine: false);
+      c.drawRect(const Rect.fromLTWH(24, -9.5, 4, 2.5), _fill(_blued));
     case 'sniper':
-      _box(c, -62, -5, 52, 14, _wood, 4); _box(c, -12, -6, 60, 11, _metal); _box(c, 48, -3, 80, 4, _dark); _box(c, 0, -16, 38, 9, pInkSoft, 4);
-      c.drawCircle(const Offset(36, -11.5), 3, _fill(pSky));
+      // Bolt-action rifle: thumbhole stock, long tapered barrel, bolt handle, scope with turrets and a glinting lens.
+      final stock = _poly4([-62, -5, -12, -6.5, -10, 7.5, -24, 8, -32, 3.5, -40, 4, -62, 10.5]);
+      _part(c, stock, _walnut); _grain(c, stock, -62, -12, -5, 9);
+      c.drawRRect(_rr(-64, -5.5, 3, 17, 1), _fill(const Color(0xFF1E1E22)));
+      _guard(c, -4, 6, 2, 7);
+      final barrel = Path()..moveTo(38, -5)..lineTo(123, -3.6)..lineTo(123, -0.6)..lineTo(38, 1)..close();
+      _part(c, barrel, _blued);
+      _part(c, _rp(121, -4.6, 8, 5.8, 1), _blued, shine: false);
+      _part(c, _rp(-12, -6, 52, 8.5, 2), _blued);
+      c.drawLine(const Offset(2, 0), const Offset(-2, 7.5), _line(_steel, 1.8));
+      c.drawCircle(const Offset(-2.4, 8.2), 2.2, _fill(_steel)); c.drawCircle(const Offset(-2.4, 8.2), 2.2, _line(shade(_steel, -0.5), 0.6));
+      for (final x in [7.0, 27.0]) _part(c, _rp(x, -9.5, 4, 4, 0.8), _poly, shine: false);
+      final scope = Path()..moveTo(-7, -16.5)..lineTo(-1, -14.5)..lineTo(31, -14.5)..lineTo(44, -17.5)..lineTo(44, -5.5)..lineTo(31, -8.5)..lineTo(-1, -8.5)..lineTo(-7, -6.5)..close();
+      _part(c, scope, _poly);
+      _part(c, _rp(13, -18.5, 5, 4.5, 1), _poly, shine: false);
+      c.drawOval(const Rect.fromLTWH(42.2, -16.8, 3.2, 10.6), _fill(const Color(0xFF7EC3FF)));
+      c.drawOval(const Rect.fromLTWH(43, -15.5, 1.3, 3.5), _fill(_a(Colors.white, 0.9)));
     case 'minigun':
-      _box(c, -20, -9, 36, 18, _metal, 5); _box(c, 16, -7, 12, 14, _dark, 3);
-      for (var i = 0; i < 6; i++) { final y = sin(phase + i * 1.047) * 6; _box(c, 28, y - 1.5, 66, 3, shade(_metal, cos(phase + i * 1.047) * 0.25), 1.5); }
-      _box(c, -30, -4, 12, 8, _dark, 3);
+      // Rotary cannon: motor housing with vents, six barrels turning in clamps (far ones drawn first).
+      _part(c, _rp(-31, -4.5, 12, 9, 3), _poly);
+      final order = List.generate(6, (i) => i)..sort((a, b) => cos(phase + a * 1.047).compareTo(cos(phase + b * 1.047)));
+      for (final i in order) {
+        final y = sin(phase + i * 1.047) * 5.5, d = cos(phase + i * 1.047);
+        _part(c, _rp(26, y - 1.6, 66, 3.2, 1.4), shade(_steel, d * 0.22 - 0.05), edge: 0.6, shine: d > 0);
+      }
+      for (final x in [46.0, 80.0]) _part(c, _rp(x, -8.5, 5, 17, 2), _blued, shine: false);
+      _part(c, _rp(90, -8, 4, 16, 1.5), _blued, shine: false);
+      _part(c, _rp(-20, -9.5, 37, 19, 5), _blued);
+      for (var i = 0; i < 5; i++) c.drawLine(Offset(-14 + i * 5.0, -5), Offset(-14 + i * 5.0, 5), _line(_a(Colors.black, 0.45), 1));
+      _part(c, _rp(16, -7.5, 11, 15, 3), _steel);
     case 'taser':
-      _box(c, -4, -6, 30, 12, pSun, 4); _box(c, 26, -3, 12, 6, _dark, 2); _box(c, -2, 4, 10, 16, _dark, 3);
+      // Stun gun: yellow polymer body, black grip, cartridge with two probe ports.
+      const yel = Color(0xFFF2C230);
+      _part(c, _poly4([-2, 3.5, 9, 3.5, 8, 19, -3.5, 19.5]), _poly);
+      _guard(c, 7, 15, 4, 6);
+      _part(c, _rp(-3, -6.5, 32, 11, 2.5), yel);
+      c.drawRRect(_rr(4, -5, 12, 2, 1), _fill(_a(Colors.black, 0.3)));
+      _part(c, _rp(27, -6.5, 11, 11, 1.5), _poly);
+      for (final y in [-3.5, 1.5]) c.drawCircle(Offset(37.6, y), 1.2, _fill(const Color(0xFF9AA0AA)));
   }
 }
-
-/// Melee props, centred: the slap hand, frying pan and bat.
 void drawMelee(Canvas c, String kind) {
   if (kind == 'pan') {
-    _box(c, -4, 8, 8, 40, _dark, 4);
-    c.drawCircle(Offset.zero, 22, _fill(_metal)); c.drawCircle(Offset.zero, 22, _edge(_metal, 1.4));
-    c.drawCircle(Offset.zero, 16, _fill(_dark));
-    c.drawCircle(const Offset(-6, -6), 4, _fill(_a(Colors.white, 0.18)));
+    // Cast-iron frying pan with a riveted handle.
+    _part(c, _rp(-4, 8, 8, 40, 3.5), const Color(0xFF2F3036));
+    c.drawCircle(const Offset(0, 12), 1.3, _fill(const Color(0xFF8C9098)));
+    final rim = Path()..addOval(Rect.fromCircle(center: Offset.zero, radius: 22));
+    c.drawPath(rim, Paint()..shader = ui.Gradient.radial(const Offset(-7, -7), 30, [const Color(0xFF6B6F78), const Color(0xFF2B2D33)]));
+    c.drawPath(rim, _edge(const Color(0xFF2B2D33), 1.4));
+    c.drawCircle(Offset.zero, 16.5, Paint()..shader = ui.Gradient.radial(const Offset(5, 5), 22, [const Color(0xFF3A3C43), const Color(0xFF17181C)]));
+    c.drawArc(Rect.fromCircle(center: Offset.zero, radius: 13), pi * 1.1, pi * 0.5, false, _line(_a(Colors.white, 0.22), 2));
   } else if (kind == 'bat') {
+    // Ash baseball bat: shaded wood with grain, taped handle and knob.
     final body = Path()..moveTo(-3, 40)..lineTo(-3, 10)..lineTo(-7, -6)..lineTo(-8, -40)..quadraticBezierTo(0, -50, 8, -40)..lineTo(7, -6)..lineTo(3, 10)..lineTo(3, 40)..close();
-    c.drawPath(body, _fill(_wood)); c.drawPath(body, _edge(_wood, 1.4));
-    c.drawRRect(_rr(-3.5, 28, 7, 12, 2), _fill(_dark));
+    c.drawPath(body, Paint()..shader = ui.Gradient.linear(const Offset(-8, 0), const Offset(8, 0), [const Color(0xFFB7834F), const Color(0xFFE9C08A), const Color(0xFFA8743F)], const [0, 0.4, 1]));
+    c.save(); c.clipPath(body);
+    for (final x in [-4.0, -1.0, 2.5, 5.0]) c.drawPath(Path()..moveTo(x, -46)..cubicTo(x + 1.5, -20, x - 1.5, 0, x * 0.4, 40), _line(_a(const Color(0xFF8A5A2E), 0.4), 0.7));
+    c.restore();
+    c.drawPath(body, _edge(const Color(0xFFB7834F), 1.4));
+    _part(c, _rp(-3.6, 24, 7.2, 15, 1.5), const Color(0xFF26272B), shine: false);
+    for (var y = 26.0; y < 39; y += 3) c.drawLine(Offset(-3.6, y), Offset(3.6, y + 1.5), _line(_a(Colors.white, 0.15), 0.7));
+    _part(c, _rp(-5, 39, 10, 4, 2), const Color(0xFF26272B), shine: false);
   } else {
     const glove = Color(0xFFFFFFFF);
     final cuff = kind == 'grab' ? pSky : pCoral;
@@ -133,26 +269,40 @@ void _drawBombShape(Canvas c, bool small) {
   }
 }
 void _drawAnvilShape(Canvas c) {
-  final path = Path()..moveTo(-32, -17)..lineTo(32, -17)..quadraticBezierTo(24, -6, 20, 17)..lineTo(-20, 17)..quadraticBezierTo(-24, -6, -32, -17)..close();
-  c.drawPath(path, _fill(_metal)); c.drawPath(path, _edge(_metal, 1.4));
-  c.drawRect(const Rect.fromLTWH(-30, -17, 60, 4), _fill(_a(Colors.white, 0.15)));
+  // Forged steel anvil: horn, face, waist and base, lit from above.
+  final path = Path()..moveTo(-33, -17)..lineTo(-14, -17)..lineTo(32, -17)..quadraticBezierTo(24, -6, 18, 0)..lineTo(14, 8)..lineTo(22, 17)..lineTo(-22, 17)..lineTo(-14, 8)..lineTo(-18, 0)..quadraticBezierTo(-26, -8, -33, -17)..close();
+  _part(c, path, const Color(0xFF4A4F58), edge: 1.4);
+  c.drawRect(const Rect.fromLTWH(-14, -17, 46, 3), _fill(_a(Colors.white, 0.28)));
 }
 void _drawGrenadeShape(Canvas c) {
-  const olive = Color(0xFF8DB87A);
-  c.drawCircle(Offset.zero, 6, _fill(olive)); c.drawCircle(Offset.zero, 6, _edge(olive));
-  c.drawRect(const Rect.fromLTWH(-2, -9, 4, 4), _fill(pMist));
-  c.drawCircle(const Offset(4, -8), 2, _line(pMist, 1));
+  // Fragmentation grenade: segmented olive body, spoon lever and pull ring.
+  const olive = Color(0xFF5F6B3A);
+  final body = Path()..addOval(const Rect.fromLTWH(-6, -6.5, 12, 13));
+  c.drawPath(body, Paint()..shader = ui.Gradient.radial(const Offset(-2, -3), 9, [shade(olive, 0.35), olive, shade(olive, -0.4)], const [0, 0.5, 1]));
+  c.save(); c.clipPath(body);
+  for (final x in [-3.0, 0.0, 3.0]) c.drawLine(Offset(x, -7), Offset(x, 7), _line(_a(Colors.black, 0.35), 0.6));
+  for (final y in [-3.0, 0.0, 3.0]) c.drawLine(Offset(-7, y), Offset(7, y), _line(_a(Colors.black, 0.35), 0.6));
+  c.restore();
+  c.drawPath(body, _edge(olive));
+  c.drawRect(const Rect.fromLTWH(-2.2, -9.5, 4.4, 3.5), _fill(_steel));
+  c.drawPath(Path()..moveTo(2, -9)..quadraticBezierTo(6, -8, 6.3, -2), _line(const Color(0xFFB8BEC7), 1.4));
+  c.drawCircle(const Offset(-4, -9), 2.2, _line(const Color(0xFFC9CED6), 0.9));
 }
 void _drawMissileShape(Canvas c, bool big) {
+  // Rocket (white with a red nose) or a warhead (drab olive with yellow bands and a hazard trefoil).
   final L = big ? 46.0 : 38.0, W = big ? 9.0 : 5.0;
-  final fins = Path()..moveTo(-L / 2, -W * 1.5)..lineTo(-L / 2 + 10, -W / 2)..lineTo(-L / 2 + 10, W / 2)..lineTo(-L / 2, W * 1.5)..lineTo(-L / 2 + 4, 0)..close();
-  c.drawPath(fins, _fill(pSlate));
-  final body = _rr(-L / 2, -W, L - 10, W * 2, W);
-  final bodyCol = big ? const Color(0xFFB4BE92) : pCream;
-  c.drawRRect(body, _fill(bodyCol)); c.drawRRect(body, _edge(bodyCol));
-  final nose = Path()..moveTo(L / 2 - 12, -W)..quadraticBezierTo(L / 2 + 4, 0, L / 2 - 12, W)..close();
-  c.drawPath(nose, _fill(pCoral));
-  c.drawRect(Rect.fromLTWH(-4, -W, 5, W * 2), _fill(big ? pSun : pCoral));
+  final fins = Path()..moveTo(-L / 2, -W * 1.6)..lineTo(-L / 2 + 11, -W / 2)..lineTo(-L / 2 + 11, W / 2)..lineTo(-L / 2, W * 1.6)..lineTo(-L / 2 + 4, 0)..close();
+  _part(c, fins, const Color(0xFF5C626D), shine: false);
+  final bodyCol = big ? const Color(0xFF6B7348) : const Color(0xFFE9ECEF);
+  _part(c, _rp(-L / 2, -W, L - 10, W * 2, W * 0.9), bodyCol);
+  final nose = Path()..moveTo(L / 2 - 11, -W)..quadraticBezierTo(L / 2 + 5, 0, L / 2 - 11, W)..close();
+  _part(c, nose, big ? const Color(0xFF6B7348) : const Color(0xFFD23B2E));
+  for (final x in big ? [-4.0, 8.0] : [-2.0]) c.drawRect(Rect.fromLTWH(x, -W, 3, W * 2), _fill(big ? pSun : const Color(0xFFD23B2E)));
+  if (big) {
+    c.drawCircle(const Offset(-12, 0), 4.6, _fill(pSun));
+    for (var k = 0; k < 3; k++) c.drawArc(Rect.fromCircle(center: const Offset(-12, 0), radius: 4), -pi / 2 + k * pi * 2 / 3 - 0.5, 1.0, true, _fill(const Color(0xFF1E1E22)));
+    c.drawCircle(const Offset(-12, 0), 1, _fill(pSun));
+  }
 }
 
 /// Icon art for a weapon, drawn to fit `size` (used by the weapon tiles and the shop).
@@ -161,8 +311,8 @@ void paintWeaponIcon(Canvas c, WeaponCfg w, Size size) {
   Rect b; void Function() draw; var rot = 0.0;
   if (w.gun != null) {
     const bounds = {
-      'pistol': Rect.fromLTRB(-5, -7, 37, 22), 'smg': Rect.fromLTRB(-25, -8, 55, 25), 'shotgun': Rect.fromLTRB(-53, -7, 105, 9),
-      'ak': Rect.fromLTRB(-59, -12, 101, 33), 'sniper': Rect.fromLTRB(-63, -17, 129, 10), 'minigun': Rect.fromLTRB(-31, -10, 95, 10), 'taser': Rect.fromLTRB(-5, -7, 39, 21),
+      'pistol': Rect.fromLTRB(-7, -10, 41, 22.5), 'smg': Rect.fromLTRB(-27, -10, 56, 26), 'shotgun': Rect.fromLTRB(-55, -9, 105, 10),
+      'ak': Rect.fromLTRB(-61, -12, 102, 34), 'sniper': Rect.fromLTRB(-65, -19, 130, 12), 'minigun': Rect.fromLTRB(-32, -10, 95, 10), 'taser': Rect.fromLTRB(-4, -7, 39, 20.5),
     };
     b = bounds[w.gun]!; draw = () => drawGun(c, w.gun!, phase: 0.4);
   } else {
@@ -264,6 +414,8 @@ class GamePainter extends CustomPainter {
   ui.Picture? _bg;
   /// Text size multiplier, so speech and popups stay readable when the stage is drawn small (phones in portrait).
   double ts = 1;
+  /// Screen insets (notch, rounded corners) the HUD keeps clear of; the arena itself is drawn edge to edge.
+  EdgeInsets safe = EdgeInsets.zero;
   GamePainter(this.g) : super(repaint: g.repaint);
 
   @override
@@ -273,9 +425,10 @@ class GamePainter extends CustomPainter {
   void paint(Canvas c, Size size) {
     // One uniform scale: the stage is vw wide; a tall view shows extra room above it (g.viewTop < 0).
     // The camera shows camW of the stage's width, panned to camX, so the dummy is drawn large on phones.
-    final k = size.width / g.camW, top = g.viewTop, hk = max(k, 0.9), hw = size.width / hk, hh = size.height / hk;
+    final k = size.width / g.camW, top = g.viewTop, hk = k.clamp(0.9, 1.1), hw = size.width / hk, hh = size.height / hk;
+    final sl = safe.left / hk, st = safe.top / hk, sr = safe.right / hk, sb = safe.bottom / hk;
     ts = max(1.0, 0.9 / k);
-    g.walletAt = Offset(g.camX + 26 * hk / k, top + 24 * hk / k);
+    g.walletAt = Offset(g.camX + (26 + sl + 10) * hk / k, top + (24 + st + 10) * hk / k);
     c.save();
     c.clipRect(Offset.zero & size);
     c.scale(k);
@@ -306,7 +459,8 @@ class GamePainter extends CustomPainter {
     c.restore();
     c.save();
     c.scale(hk);
-    _hud(c, hw, hh, (floorY + 40 - top) * k / hk);
+    c.translate(sl + 10, st + 10);
+    _hud(c, hw - sl - sr - 20, hh - st - sb - 20, (floorY - 178 - top) * k / hk - st - 10);
     c.restore();
     if (g.rageT > 0) {
       // Rage mode: a pulsing red edge around the arena.
@@ -712,7 +866,7 @@ class GamePainter extends CustomPainter {
     }
     // Combo badge.
     if (g.combo >= 2) {
-      final y = hw < 560 ? 62.0 : 24.0, s = 1 + g.comboPulse * 0.25;
+      final y = 74.0, s = 1 + g.comboPulse * 0.25;
       final tp = TextPainter(text: TextSpan(text: '×${g.combo}  COMBO', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 0.5)), textDirection: TextDirection.ltr)..layout();
       c.save(); c.translate(hw - 14 - (tp.width + 24) / 2, y); c.scale(s);
       _pill(c, Rect.fromCenter(center: Offset.zero, width: tp.width + 24, height: 28), skin.accent);
@@ -724,7 +878,7 @@ class GamePainter extends CustomPainter {
     if (w.cfg.mag > 0) {
       final reloading = w.reloadT > 0, label = reloading ? 'RELOADING' : '${w.ammo} / ${w.cfg.mag}';
       final tp = TextPainter(text: TextSpan(text: label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: reloading ? skin.accent : skin.hudText)), textDirection: TextDirection.ltr)..layout();
-      final r = Rect.fromLTWH(hw - 14 - tp.width - 20, hh - 36, tp.width + 20, 24);
+      final r = Rect.fromLTWH(hw / 2 - (tp.width + 20) / 2, 54, tp.width + 20, 24);
       _pill(c, r, skin.hudPill);
       tp.paint(c, Offset(r.left + 10, r.center.dy - tp.height / 2));
       if (reloading) {
@@ -734,9 +888,9 @@ class GamePainter extends CustomPainter {
     }
     // Status toast along the bottom of the arena, fading out.
     if (g.messageT > 0 && g.message.isNotEmpty) {
-      final a = (g.messageT / 0.4).clamp(0.0, 1.0), maxW = hw - 190;
+      final a = (g.messageT / 0.4).clamp(0.0, 1.0), maxW = min(hw - 190, 420.0);
       final tp = TextPainter(text: TextSpan(text: g.message, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _a(skin.hudText, a))), textDirection: TextDirection.ltr, textAlign: TextAlign.center, maxLines: 2, ellipsis: '…')..layout(maxWidth: maxW);
-      final w = tp.width + 26, h = tp.height + 12, r = Rect.fromLTWH(hw / 2 - w / 2, hh - 10 - h, w, h);
+      final w = tp.width + 26, h = tp.height + 12, r = Rect.fromLTWH(hw / 2 - w / 2, 86, w, h);
       if (a > 0.05) _pill(c, r, _a(skin.hudPill, a), radius: 14, shadow: 0.12 * a);
       tp.paint(c, Offset(r.left + 13, r.top + 6));
     }

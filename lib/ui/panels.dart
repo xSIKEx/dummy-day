@@ -13,7 +13,9 @@ Future<void> _sheet(BuildContext context, Widget child) => showModalBottomSheet<
       context: context, isScrollControlled: true, useSafeArea: true, backgroundColor: skin.page,
       showDragHandle: true, barrierColor: const Color(0x55000000),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-      builder: (_) => FractionallySizedBox(heightFactor: 0.74, child: child),
+      constraints: const BoxConstraints(maxWidth: 760),
+      // Landscape screens are short: use nearly all the height.
+      builder: (ctx) => FractionallySizedBox(heightFactor: MediaQuery.sizeOf(ctx).width > MediaQuery.sizeOf(ctx).height ? 0.94 : 0.74, child: child),
     );
 Future<void> showShop(BuildContext context, DummyGame g, [String tab = 'w']) => _sheet(context, ShopSheet(g, tab));
 Future<void> showRewards(BuildContext context, DummyGame g) => _sheet(context, RewardsSheet(g));
@@ -81,9 +83,13 @@ class _ShopSheetState extends State<ShopSheet> {
                 b.add(const GButton('Max level'));
               }
             }
-            if (sel) b.add(const GButton('Equipped'));
-            else if (own) b.add(GButton('Equip', onTap: () => g.equip('w', w.id)));
-            else b.add(GButton('Buy ${w.price}', coin: true, onTap: g.wallet.bal >= w.price ? () => g.buy('w', w.id) : null));
+            if (sel && g.trialId == null) b.add(const GButton('Equipped'));
+            else if (own) b.add(GButton('Equip', onTap: () { g.equip('w', w.id); Navigator.pop(context); }));
+            else if (g.trialId == w.id) b.add(GButton('On trial', sub: '${g.trialT.ceil()}s left'));
+            else {
+              b.add(GButton('Buy ${w.price}', coin: true, onTap: g.wallet.bal >= w.price ? () => g.buy('w', w.id) : null));
+              b.add(GButton('Try 90s', sub: g.ads.ok ? 'watch a video' : 'ad unavailable', selected: true, onTap: g.ads.ok ? () { Navigator.pop(context); g.tryWeapon(w.id); } : null));
+            }
             return ItemCard(leading: _icon(WeaponIcon(w)), title: w.name, sub: sub, buttons: b);
           }(),
       ];
@@ -176,7 +182,10 @@ Future<void> _dialog(BuildContext context, Widget Function(BuildContext) body) =
         backgroundColor: Colors.transparent,
         elevation: 0,
         insetPadding: const EdgeInsets.symmetric(horizontal: 28),
-        child: Container(decoration: cardDeco(radius: 26), padding: const EdgeInsets.fromLTRB(20, 20, 20, 18), child: body(ctx)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Container(decoration: cardDeco(radius: 26), child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(20, 20, 20, 18), child: body(ctx))),
+        ),
       ),
     );
 

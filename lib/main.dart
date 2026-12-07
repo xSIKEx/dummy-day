@@ -11,7 +11,9 @@ import 'ui/game_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+  // Landscape only, full screen: the arena fills the display.
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   final store = Store(await SharedPreferences.getInstance());
   final sfx = Sfx(), voice = Voice();
   await sfx.init();

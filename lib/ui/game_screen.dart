@@ -50,30 +50,23 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
   @override
   void dispose() { _ticker.dispose(); super.dispose(); }
 
-  /// Extra stage height a tall view may show above the stage, in stage units.
+  /// Most extra height a tall screen may show above the stage, in stage units.
   static const double _maxExtra = 220;
 
-  /// The arena. On phones the camera shows only part of the stage's width (zoomed in) and follows the dummy.
-  Widget _arena(double maxW, double maxH, {required bool zoom}) {
-    final camW = zoom ? min(vw, 420.0) : vw;
-    var w = maxW, hg = maxH / maxW * camW;
-    if (hg < vh) { hg = vh; w = maxH * camW / vh; }
-    hg = hg.clamp(vh, vh + _maxExtra);
-    g.camW = camW;
-    g.viewTop = vh - hg;
-    final h = w * hg / camW, k = w / camW;
+  /// The arena fills the whole screen. The full stage width is always shown; a short, wide screen crops the
+  /// stage vertically and the camera rises to follow a dummy thrown high, a tall one shows extra room above.
+  Widget _arena(double w, double h) {
+    final k0 = w / vw, visH = h / k0;
+    g.camW = vw;
+    g.viewH = min(visH, vh + _maxExtra);
+    g.baseTop = vh - g.viewH;
+    // A very tall box (unusual in landscape) gets side bars rather than a stretched view.
+    final aw = visH > vh + _maxExtra ? h * vw / (vh + _maxExtra) : w, k = aw / vw;
     Offset toGame(Offset p) => Offset(p.dx / k + g.camX, p.dy / k + g.viewTop);
-    final r = BorderRadius.circular(24);
-    return Container(
-      width: w,
-      height: h,
-      decoration: BoxDecoration(
-        borderRadius: r,
-        border: Border.all(color: skin.cardEdge, width: skin.bold ? 3 : 1),
-        boxShadow: skin.bold ? [BoxShadow(color: skin.ink, offset: const Offset(0, 5))] : [BoxShadow(color: skin.accent.withValues(alpha: 0.18), blurRadius: 30)],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(skin.bold ? 21 : 23),
+    return Center(
+      child: SizedBox(
+        width: aw,
+        height: h,
         child: Stack(children: [
           Listener(
             behavior: HitTestBehavior.opaque,
@@ -81,7 +74,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
             onPointerMove: (e) => g.pointerMove(toGame(e.localPosition)),
             onPointerUp: (_) => g.pointerUp(),
             onPointerCancel: (_) => g.pointerUp(),
-            child: CustomPaint(painter: _painter, size: Size(w, h)),
+            child: CustomPaint(painter: _painter, size: Size(aw, h)),
           ),
           ArenaOverlay(g),
         ]),
@@ -111,33 +104,33 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
           cands.sort((a, b) => a.$1.compareTo(b.$1));
           final (price, kind, name, icon) = cands.first;
           final ready = bal >= price, p = (bal / price).clamp(0.0, 1.0);
-          final txt = ready ? skin.onAccent : skin.onPage;
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          return Press(
             onTap: () => showShop(context, g, kind),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
-              margin: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-              padding: const EdgeInsets.fromLTRB(6, 5, 12, 5),
-              decoration: ready ? cardDeco(color: skin.accent, radius: 16) : null,
+            deco: cardDeco(color: ready ? skin.accent : skin.card, radius: 16),
+            padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
+            child: SizedBox(
+              width: 250,
               child: Row(children: [
-                SizedBox(width: 26, height: 26, child: CustomPaint(painter: icon)),
+                SizedBox(width: 30, height: 26, child: CustomPaint(painter: icon)),
                 const SizedBox(width: 8),
-                Text(ready ? '$verb $name!' : name, style: TextStyle(color: txt, fontWeight: FontWeight.w900, fontSize: 13.5)),
-                const SizedBox(width: 10),
                 Expanded(
-                  child: ready
-                      ? const SizedBox()
-                      : ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
-                          child: TweenAnimationBuilder<double>(
-                            tween: Tween(end: p), duration: const Duration(milliseconds: 400), curve: Curves.easeOut,
-                            builder: (_, v, __) => LinearProgressIndicator(value: v, minHeight: 8, backgroundColor: skin.dark ? const Color(0xFF1C2030) : Colors.black.withValues(alpha: 0.18), color: skin.coin),
-                          ),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Row(children: [
+                      Expanded(child: Text(ready ? '$verb $name!' : 'Next: $name', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: ready ? skin.onAccent : skin.ink, fontWeight: FontWeight.w900, fontSize: 12.5))),
+                      Text(ready ? 'TAP' : '$price', style: TextStyle(color: ready ? skin.onAccent : skin.muted, fontWeight: FontWeight.w900, fontSize: 11.5)),
+                    ]),
+                    if (!ready) ...[
+                      const SizedBox(height: 4),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween(end: p), duration: const Duration(milliseconds: 400), curve: Curves.easeOut,
+                          builder: (_, v, __) => LinearProgressIndicator(value: v, minHeight: 6, backgroundColor: skin.dark ? const Color(0xFF0F1118) : const Color(0x1F000000), color: skin.coin),
                         ),
+                      ),
+                    ],
+                  ]),
                 ),
-                const SizedBox(width: 10),
-                Text(ready ? 'TAP' : '$price', style: TextStyle(color: ready ? txt : skin.onPageMuted, fontWeight: FontWeight.w900, fontSize: 12.5)),
               ]),
             ),
           );
@@ -146,6 +139,8 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
 
   void _settings() => showModalBottomSheet<void>(
         context: context,
+        isScrollControlled: true,
+        constraints: const BoxConstraints(maxWidth: 640),
         backgroundColor: skin.page,
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
         builder: (ctx) => ListenableBuilder(
@@ -158,8 +153,8 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
                     for (final (t, on, tap) in opts) Expanded(child: Padding(padding: const EdgeInsets.only(left: 8), child: GButton(t, selected: on, center: true, onTap: tap))),
                   ]),
                 );
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
+            return SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Settings', style: TextStyle(color: skin.onPage, fontSize: 24, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 16),
@@ -185,146 +180,84 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     return m != null ? '${m[1]}s' : 'later';
   }
 
+  /// Bottom-right: missions, the coin ad and the shop.
   Widget _bar() => ListenableBuilder(
         listenable: g,
-        builder: (context, _) {
-          final rc = g.readyCount;
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
-            child: Row(children: [
-              Expanded(flex: 5, child: IconPill(Icons.storefront_rounded, label: 'Shop', color: skin.accent, fg: skin.onAccent, onTap: () => showShop(context, g))),
-              const SizedBox(width: 10),
-              Expanded(flex: 2, child: IconPill(Icons.emoji_events_rounded, badge: rc, onTap: () => showRewards(context, g))),
-              const SizedBox(width: 10),
-              Expanded(flex: 4, child: IconPill(Icons.play_circle_fill_rounded, label: _adSub(), color: skin.coin, fg: skin.onCoin, onTap: g.ads.ok ? g.watchAd : null)),
-            ]),
-          );
-        },
+        builder: (context, _) => Row(mainAxisSize: MainAxisSize.min, children: [
+          SizedBox(width: 56, child: IconPill(Icons.emoji_events_rounded, badge: g.readyCount, onTap: () => showRewards(context, g))),
+          const SizedBox(width: 10),
+          IconPill(Icons.play_circle_fill_rounded, label: _adSub(), color: skin.coin, fg: skin.onCoin, onTap: g.ads.ok ? g.watchAd : null),
+          const SizedBox(width: 10),
+          IconPill(Icons.storefront_rounded, label: 'Shop', color: skin.accent, fg: skin.onAccent, onTap: () => showShop(context, g)),
+        ]),
       );
 
-  Widget _weapons(bool wide) => ListenableBuilder(
+  /// Bottom-left: the weapon in hand. Tap to pick another in the Shop.
+  Widget _weaponChip() => ListenableBuilder(
         listenable: g,
         builder: (context, _) {
-          final inv = g.inv;
-          // Every weapon is shown: owned ones to equip, locked ones to buy or try for free with an ad.
-          final shown = weapons;
-          final eq = weaponById(g.heldId);
-          List<Widget> tiles(bool names) => [
-                for (final w in shown)
-                  WeaponTile(w, owned: inv.has('w', w.id) || g.trialId == w.id, selected: g.heldId == w.id, level: inv.level(w.id), showName: names,
-                      price: inv.has('w', w.id) || g.trialId == w.id ? null : w.price,
-                      onTap: () {
-                        if (inv.has('w', w.id)) { g.equip('w', w.id); } else if (g.trialId != w.id) { showWeaponOffer(context, g, w); }
-                      }),
-              ];
-          final labelRow = Row(children: [
-            Text(eq.name, style: TextStyle(color: skin.onPage, fontSize: 17, fontWeight: FontWeight.w900)),
-            if (g.trialId != null) ...[
+          final w = weaponById(g.heldId), lv = g.inv.level(w.id);
+          return Press(
+            onTap: () => showShop(context, g, 'w'),
+            deco: cardDeco(radius: 18),
+            padding: const EdgeInsets.fromLTRB(8, 6, 14, 6),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              SizedBox(width: 64, height: 38, child: CustomPaint(painter: WeaponIcon(w))),
               const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(color: skin.coin, borderRadius: BorderRadius.circular(8)),
-                child: Text('TRIAL ${g.trialT.ceil()}s', style: TextStyle(color: skin.onCoin, fontWeight: FontWeight.w900, fontSize: 11)),
-              ),
-            ] else if (eq.type != 'grab') ...[
-              const SizedBox(width: 8),
-              for (var i = 1; i <= maxLevel; i++)
-                Container(width: 7, height: 7, margin: const EdgeInsets.only(right: 3), decoration: BoxDecoration(shape: BoxShape.circle, color: i <= inv.level(eq.id) ? skin.coin : skin.onPageMuted.withValues(alpha: 0.35))),
-            ],
-          ]);
-          return LayoutBuilder(builder: (context, box) {
-            const gap = 8.0, pad = 12.0;
-            final avail = box.maxHeight - 44;
-            final n = shown.length;
-            double rowsH(int c) { final rows = (n / c).ceil(); return (avail - gap * (rows - 1)) / rows; }
-            double cellW(int c) => (box.maxWidth - pad * 2 - gap * (c - 1)) / c;
-            var cols = wide ? 4 : 5;
-            while (cols < 7 && rowsH(cols) < min(cellW(cols) * 0.8, 46)) cols++;
-            final tileH = min(rowsH(cols), cellW(cols)).clamp(40.0, 84.0);
-            return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(pad, 12, pad, 6),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                labelRow,
-                const SizedBox(height: 10),
-                Wrap(spacing: gap, runSpacing: gap, children: [for (final t in tiles(tileH >= 70)) SizedBox(width: cellW(cols), height: tileH, child: t)]),
+              Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(w.name, style: TextStyle(color: skin.ink, fontWeight: FontWeight.w900, fontSize: 14)),
+                if (g.trialId != null)
+                  Text('TRIAL ${g.trialT.ceil()}s', style: TextStyle(color: skin.accent, fontWeight: FontWeight.w900, fontSize: 11))
+                else
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (w.type != 'grab')
+                      for (var i = 1; i <= maxLevel; i++)
+                        Container(width: 6, height: 6, margin: const EdgeInsets.only(right: 3), decoration: BoxDecoration(shape: BoxShape.circle, color: i <= lv ? skin.coin : skin.line.withValues(alpha: 0.35))),
+                    const SizedBox(width: 4),
+                    Text('change', style: TextStyle(color: skin.muted, fontWeight: FontWeight.w800, fontSize: 11)),
+                  ]),
               ]),
-            );
-          });
+            ]),
+          );
         },
       );
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<Skin>(
         valueListenable: skinNotifier,
-        builder: (context, _, __) => Scaffold(
-          backgroundColor: skin.page,
-          body: SafeArea(
-            child: LayoutBuilder(builder: (context, c) {
-              final wide = c.maxWidth > c.maxHeight * 1.25;
-              final head = Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
-                child: Row(children: [
-                  RichText(
-                    text: TextSpan(
-                      style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: -0.5, color: skin.onPage, shadows: skin.bold ? [Shadow(color: skin.ink, offset: const Offset(0, 3))] : null),
-                      children: [const TextSpan(text: 'dummy '), TextSpan(text: 'day', style: TextStyle(color: skin.bold ? skin.coin : skin.accent))],
-                    ),
+        builder: (context, _, __) {
+          // Full-bleed arena; the HUD keeps clear of notches and rounded corners.
+          _painter.safe = MediaQuery.paddingOf(context);
+          return Scaffold(
+            backgroundColor: Colors.black,
+            body: LayoutBuilder(builder: (context, box) => Stack(children: [
+              Positioned.fill(child: _arena(box.maxWidth, box.maxHeight)),
+              Positioned.fill(
+                child: SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Stack(children: [
+                      Positioned(
+                        top: 0, right: 0,
+                        child: Row(children: [
+                          _roundBtn(Icons.face_retouching_natural_rounded, () => showPersonalise(context, g, g.dummy.char.id)),
+                          const SizedBox(width: 8),
+                          _roundBtn(Icons.tune_rounded, _settings),
+                        ]),
+                      ),
+                      Positioned(left: 0, bottom: 0, child: _weaponChip()),
+                      Positioned(left: 0, right: 0, bottom: 0, child: Center(child: _goal())),
+                      Positioned(right: 0, bottom: 0, child: _bar()),
+                    ]),
                   ),
-                  const Spacer(),
-                  IconButton(tooltip: 'Personalise your dummy', onPressed: () => showPersonalise(context, g, g.dummy.char.id), icon: Icon(Icons.face_retouching_natural_rounded, color: skin.onPage, size: 26)),
-                  IconButton(onPressed: _settings, icon: Icon(Icons.tune_rounded, color: skin.onPage, size: 26)),
-                ]),
-              );
-              if (wide) {
-                return Row(children: [
-                  Expanded(child: LayoutBuilder(builder: (context, a) => Center(child: _arena(a.maxWidth - 20, a.maxHeight - 20, zoom: false)))),
-                  SizedBox(width: 340, child: Column(children: [head, _goal(), Expanded(child: _weapons(true)), _bar()])),
-                ]);
-              }
-              // Portrait: the arena is the hero; weapons and a slim bar sit below.
-              final arenaH = max(c.maxHeight * 0.35, c.maxHeight - 345);
-              return Column(children: [
-                head,
-                Center(child: _arena(c.maxWidth - 20, arenaH - 48, zoom: true)),
-                _goal(),
-                Expanded(child: _weapons(false)),
-                _bar(),
-              ]);
-            }),
-          ),
-        ),
+                ),
+              ),
+            ])),
+          );
+        },
       );
-}
 
-/// A weapon in the grid: drawn icon, level dots; locked ones show their price.
-class WeaponTile extends StatelessWidget {
-  final WeaponCfg w;
-  final bool owned, selected, showName;
-  final int level;
-  final int? price;
-  final VoidCallback onTap;
-  const WeaponTile(this.w, {super.key, required this.owned, required this.selected, required this.level, required this.showName, required this.onTap, this.price});
-
-  @override
-  Widget build(BuildContext context) {
-    final bg = selected ? skin.selectedBg : owned ? skin.card : skin.lockedBg;
-    return Press(
-      onTap: onTap,
-      deco: cardDeco(color: bg, radius: 16, border: selected ? skin.accent : null, lift: owned),
-      padding: const EdgeInsets.fromLTRB(5, 5, 5, 4),
-      child: Column(children: [
-        Expanded(child: Opacity(opacity: owned ? 1 : 0.4, child: CustomPaint(painter: WeaponIcon(w), size: Size.infinite))),
-        if (showName)
-          FittedBox(fit: BoxFit.scaleDown, child: Text(w.name, maxLines: 1, style: TextStyle(color: skin.ink, fontWeight: FontWeight.w800, fontSize: 11, height: 1.1))),
-        if (price != null)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-            decoration: BoxDecoration(color: skin.coin, borderRadius: BorderRadius.circular(8)),
-            child: FittedBox(fit: BoxFit.scaleDown, child: Text(price! >= 10000 ? '${(price! / 1000).round()}k' : '$price', style: TextStyle(color: skin.onCoin, fontWeight: FontWeight.w900, fontSize: 10))),
-          ),
-      ]),
-    );
-  }
+  Widget _roundBtn(IconData icon, VoidCallback onTap) => SizedBox(width: 48, child: IconPill(icon, onTap: onTap));
 }
 
 /// Buttons that float over the arena: unleash rage, claim a KO bonus.
@@ -337,9 +270,9 @@ class ArenaOverlay extends StatelessWidget {
         builder: (context, _) => Stack(children: [
           if (g.tut < DummyGame.tutDone) Positioned.fill(child: Coach(g)),
           if (g.rageReady)
-            Positioned(left: 10, bottom: 10, child: _Pulse(child: _chip('RAGE!', Icons.local_fire_department_rounded, const Color(0xFFFF2D2D), Colors.white, g.unleashRage, big: true))),
+            Positioned(left: 10 + MediaQuery.paddingOf(context).left, bottom: 78, child: _Pulse(child: _chip('RAGE!', Icons.local_fire_department_rounded, const Color(0xFFFF2D2D), Colors.white, g.unleashRage, big: true))),
           if (g.koOffer > 0 && g.koOfferT > 0)
-            Positioned(right: 10, bottom: 10, child: _chip('KO bonus +${g.koOffer}', Icons.play_circle_fill_rounded, skin.coin, skin.onCoin, g.ads.ok ? g.claimKoOffer : null)),
+            Positioned(left: 0, right: 0, bottom: 78, child: Center(child: _chip('KO bonus +${g.koOffer}', Icons.play_circle_fill_rounded, skin.coin, skin.onCoin, g.ads.ok ? g.claimKoOffer : null))),
         ]),
       );
 
@@ -387,8 +320,9 @@ class Coach extends StatelessWidget {
         return Stack(children: [
           // The card. Steps 0 to 2 let touches through to the arena around it.
           Positioned(
-            left: 12, right: 12, top: 58,
-            child: Container(
+            left: 0, right: 0, top: 70,
+            child: Center(child: Container(
+              constraints: const BoxConstraints(maxWidth: 440),
               padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
               decoration: cardDeco(radius: 18),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -410,7 +344,7 @@ class Coach extends StatelessWidget {
                 if (step < 3)
                   TextButton(onPressed: g.tutSkip, child: Text('Skip', style: TextStyle(color: skin.muted, fontWeight: FontWeight.w800))),
               ]),
-            ),
+            )),
           ),
           // The pointer follows its target every frame (the camera and the dummy move).
           if (step <= 1)
@@ -427,7 +361,7 @@ class Coach extends StatelessWidget {
           if (step == 2 && g.rageReady)
             ValueListenableBuilder<int>(
               valueListenable: g.repaint,
-              builder: (context, _, __) => Positioned(left: 44, bottom: 66 + sin(g.t * 7) * 6, child: IgnorePointer(child: Icon(Icons.arrow_downward_rounded, size: 40, color: Colors.white, shadows: [Shadow(color: skin.ink, blurRadius: 0, offset: const Offset(0, 3))]))),
+              builder: (context, _, __) => Positioned(left: 50 + MediaQuery.paddingOf(context).left, bottom: 136 + sin(g.t * 7) * 6, child: IgnorePointer(child: Icon(Icons.arrow_downward_rounded, size: 40, color: Colors.white, shadows: [Shadow(color: skin.ink, blurRadius: 0, offset: const Offset(0, 3))]))),
             ),
         ]);
       });
